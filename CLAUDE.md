@@ -12,8 +12,9 @@ This is a rewrite of the UNF Montréal website using MyST markdown and Jupyter B
 
 - [Jupyter Book v2](https://jupyterbook.org) (powered by [mystmd](https://mystmd.org))
 - Site config and TOC: `myst.yml`
-- Deployed via GitHub Actions to GitHub Pages at `https://unfmontreal.github.io/fr`
-- GitHub Pages source must be set to **GitHub Actions** (not a branch)
+- Deployed via GitHub Actions to the `gh-pages` branch, served by GitHub Pages at `https://unf-montreal.ca`
+- Pull requests from branches of this repo get a preview at `https://unf-montreal.ca/pr-preview/pr-<number>/`
+- GitHub Pages source must be set to **Deploy from a branch**: `gh-pages`, `/ (root)`
 
 ## Content migration
 

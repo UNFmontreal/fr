@@ -24,9 +24,11 @@ Site web de l'[Unité de Neuroimagerie Fonctionnelle (UNF)](https://unfmontreal.
 ## Déploiement
 
 Tout push sur `main` déclenche un déploiement automatique sur GitHub Pages à l'adresse :
-**https://unfmontreal.github.io/fr**
+**https://unf-montreal.ca**
 
-> Les paramètres GitHub Pages du dépôt doivent être configurés sur **GitHub Actions** (et non sur une branche).
+Chaque pull request issue d'une branche de ce dépôt est aussi prévisualisée à l'adresse `https://unf-montreal.ca/pr-preview/pr-<numéro>/`. La prévisualisation est supprimée à la fermeture de la pull request.
+
+> Les paramètres GitHub Pages du dépôt doivent être configurés sur **Deploy from a branch** : `gh-pages`, `/ (root)`.
 
 ## Contributions
 
