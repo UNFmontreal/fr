@@ -24,7 +24,7 @@ Run every step. Any failure means the pull request is **not ready**.
 
 ## 2. Structure check (mechanical)
 
-From the root of the current repo:
+From the root of the current repo (the script needs PyYAML: `pip install pyyaml`):
 
 ```bash
 python .claude/skills/verify/compare_sites.py --fr <path to fr> --en <path to en>
@@ -34,13 +34,22 @@ It checks: the same pages exist; `myst.yml` TOC trees have the same files,
 order and nesting (titles may differ) and the rest of `myst.yml` matches
 except title, description, GitHub link and the language-switch action; per
 page, the same frontmatter keys, heading levels, MyST directives, tables,
-table rows, list items, local links/files and email addresses; every local
-link resolves; `images/`, `documents/` files and `custom.css` are
+table rows, list items, local links/files, email addresses and the numbers
+in the text (prices, phone and room numbers, times, dates; English 12-hour
+times are read as 24-hour ones); every local link resolves; `images/`, `documents/` files and `custom.css` are
 byte-identical; and this skill is identical in both repos.
 
 - Any **error** is a failure. Fix it in whichever repo is wrong, then rerun.
 - Each **warning** (an external link that differs) must be judged: fine if
   it points to the same resource in the page's own language, otherwise fix it.
+- A number written in words on one side and in digits on the other ("deux"
+  and "2") is a difference: write it the same way in both.
+
+The `Verify fr/en match` GitHub Action runs this same script on every pull
+request and push to `main`, against the other repo's branch of the same name
+(or its `main`). It does not replace this skill: steps 3 to 5 still need
+reading. When you push to one side, rerun the Action on the other side's pull
+request so that its check reflects the latest pair.
 
 ## 3. Content review (by reading)
 

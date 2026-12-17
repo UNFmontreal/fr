@@ -10,7 +10,13 @@ Errors (exit code 1) are differences that must be fixed. Warnings are
 differences a human (or Claude) must judge, such as an external link that
 points to a language-specific page.
 
-Text itself is not compared: that is the content review step of /verify.
+Text itself is not compared, except for the numbers in it (prices, phone
+numbers, room numbers, times, dates...): every page must carry the same
+numbers in both languages (each number at least once: how often it
+appears is not checked, so "24h sur 24" matches "24 hours a day"). The rest of the text is the content review step of
+/verify.
+
+Needs PyYAML (`pip install pyyaml`).
 """
 
 import argparse
@@ -20,7 +26,10 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-import yaml
+try:
+    import yaml
+except ImportError:
+    sys.exit("compare_sites.py needs PyYAML: pip install pyyaml")
 
 # Markdown files that are repo documentation, not site pages.
 NON_PAGE_MD = {"CLAUDE.md", "README.md"}
@@ -42,6 +51,23 @@ MD_LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 HTML_REF = re.compile(r"""\b(?:src|href)\s*=\s*["']([^"']+)["']""", re.I)
 AUTOLINK = re.compile(r"<((?:https?|mailto):[^>\s]+)>")
 EXTERNAL = re.compile(r"^(https?:|//)", re.I)
+# Numbers in the text: "1 500", "1,500", "1.5" and "1,5" are each one number.
+NUMBER = re.compile(r"\d+(?:[ \u00a0\u202f.,]\d{3}(?!\d))*(?:[.,]\d+)?")
+# English 12-hour clock times ("5 p.m.", "1:00 PM"), turned into 24-hour times
+# so that they match the French ones ("17h", "13h00").
+AMPM = re.compile(r"\b(\d{1,2})(:\d{2})?\s*([ap])\.?m\b\.?", re.I)
+# Zero minutes, dropped so that "17h00", "17:00" and "17h" all read 17.
+ZERO_MINUTES = re.compile(r"(?<=\d)(?::|\s?h\s?)00\b")
+# Parts of a page whose digits are not text: link targets, URLs, emails,
+# HTML attributes, directive options and MyST roles.
+NOT_TEXT = [re.compile(r, f) for r, f in (
+    (r"\]\([^)]*\)", 0),
+    (r"""\b[\w-]+\s*=\s*["'][^"']*["']""", 0),
+    (r"(?:https?|mailto):[^\s)>\]]+", re.I),
+    (r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", 0),
+    (r"^\s*:[\w-]+:.*$", re.M),
+    (r"\{[\w:-]+\}`[^`]*`", 0),
+)]
 
 
 class Report:
@@ -197,6 +223,24 @@ def parse_page(text):
     return sig
 
 
+def clock24(m):
+    hour = int(m.group(1)) % 12 + (12 if m.group(3).lower() == "p" else 0)
+    return f"{hour}{m.group(2) or ''}"
+
+
+def numbers(text):
+    """Set of the numbers in a page's text, written the same way in both languages."""
+    for pattern in NOT_TEXT:
+        text = pattern.sub(" ", text)
+    text = ZERO_MINUTES.sub("", AMPM.sub(clock24, text))
+    out = set()
+    for n in NUMBER.findall(text):
+        n = re.sub(r"[ \u00a0\u202f]", "", n)  # 1 500 -> 1500
+        n = re.sub(r"[.,](?=\d{3}\b)", "", n)  # 1,500 -> 1500
+        out.add(n.replace(",", "."))            # 1,5 -> 1.5
+    return out
+
+
 def is_local(ref):
     return not (EXTERNAL.match(ref) or ref.lower().startswith(("mailto:", "tel:")) or ref.startswith("#"))
 
@@ -221,7 +265,9 @@ def resolves(root, page, ref, slugs):
 def compare_page(page, fr, en, rep, slugs):
     sig = {}
     for lang, root in (("fr", fr), ("en", en)):
-        sig[lang] = parse_page((root / page).read_text(encoding="utf-8"))
+        text = (root / page).read_text(encoding="utf-8")
+        sig[lang] = parse_page(text)
+        sig[lang]["numbers"] = numbers(text)
         for ref in sig[lang]["refs"]:
             if is_local(ref) and not resolves(root, page, ref, slugs[lang]):
                 rep.error(f"{lang}/{page}", f"broken local link or file: {ref}")
@@ -237,6 +283,11 @@ def compare_page(page, fr, en, rep, slugs):
                        ("list_items", "list items")):
         if a[key] != b[key]:
             rep.error(page, f"number of {label} differs: fr={a[key]} en={b[key]}")
+    if a["numbers"] != b["numbers"]:
+        only_fr = sorted(a["numbers"] - b["numbers"])
+        only_en = sorted(b["numbers"] - a["numbers"])
+        rep.error(page, f"numbers differ (prices, phones, rooms, times...): "
+                        f"only in fr {only_fr}; only in en {only_en}")
     for kind, pick, report in (
         ("local link/file", lambda r: is_local(r), rep.error),
         ("email", lambda r: r.lower().startswith("mailto:"), rep.error),
