@@ -50,6 +50,8 @@ request and push to `main`, against the other repo's branch of the same name
 (or its `main`). It does not replace this skill: steps 3 to 5 still need
 reading. When you push to one side, rerun the Action on the other side's pull
 request so that its check reflects the latest pair.
+When a pair is merged, the push-to-`main` check on whichever side is merged
+first fails until the other side is merged too: merge both, then rerun it.
 
 ## 3. Content review (by reading)
 

@@ -54,6 +54,7 @@ Any pull request that changes the site — `*.md` pages, `myst.yml`, `images/`, 
 - When revising a pull request, **amend its companion pull request** (push to the same branch in the other repo) instead of opening a new one. Open a companion pull request only if none exists.
 - Use the local clone at `../en`; if it is missing, `gh repo clone UNFmontreal/en ../en`. Start from an up-to-date `main`.
 - Translate human-readable text only (headings, paragraphs, table cells, link text, card titles, alt text, frontmatter `title`/`description`). Keep MyST directives, frontmatter keys, links, URLs, emails, image and file paths, markdown formatting and inline HTML exactly as they are. Copy new or changed files in `images/` and `documents/` byte for byte.
+- Copy phone numbers character for character, with the same spaces and dashes. The `/verify` number check reads a space as a thousands separator (as in `1 500 $`), so `514 340 3540` on one side and `514-340-3540` on the other is reported as a mismatch.
 - Changes to repo plumbing (CI, `README.md`, `CLAUDE.md`, `.claude/`) need a companion pull request only when the same change applies to `en`. The `.claude/skills/verify/` files and `.github/workflows/verify.yml` must stay identical in both repos.
 
 ### Mandatory `/verify`
