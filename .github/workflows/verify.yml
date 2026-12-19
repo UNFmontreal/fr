@@ -1,0 +1,56 @@
+# Checks that the French and English sites match, with the /verify skill's
+# compare_sites.py. This file is identical in UNFmontreal/fr and UNFmontreal/en.
+# It runs against the other repo's branch of the same name (the companion pull
+# request), or its main when there is no such branch. A pull request that
+# changes a page without its companion change in the other repo fails here.
+
+name: Verify fr/en match
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare-sites:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Find the other repo and its companion branch
+        id: other
+        env:
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          case "$REPO" in
+            */fr) self=fr; other=en ;;
+            */en) self=en; other=fr ;;
+            *) echo "::error::Unknown repo $REPO"; exit 1 ;;
+          esac
+          owner=${REPO%/*}
+          if git ls-remote --exit-code --heads "https://github.com/$owner/$other.git" "$BRANCH" > /dev/null; then
+            ref=$BRANCH
+          else
+            ref=main
+            echo "::notice::No branch $BRANCH in $owner/$other: comparing with its main"
+          fi
+          echo "Comparing $REPO@$BRANCH with $owner/$other@$ref"
+          { echo "self=$self"; echo "other=$other"; echo "repo=$owner/$other"; echo "ref=$ref"; } >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          path: ${{ steps.other.outputs.self }}
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ steps.other.outputs.repo }}
+          ref: ${{ steps.other.outputs.ref }}
+          path: ${{ steps.other.outputs.other }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install PyYAML
+        run: python -m pip install pyyaml
+      - name: Compare the sites
+        working-directory: ${{ steps.other.outputs.self }}
+        run: python .claude/skills/verify/compare_sites.py --fr ../fr --en ../en
